@@ -1,0 +1,43 @@
+# Check the shell scripts on every pull request and on every push to main.
+# This only checks the code. install-test.yml runs the script in fresh VMs.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-24.04
+    env:
+      # A fixed version, so that a new ShellCheck release doesn't suddenly fail pull requests.
+      # The shellcheck package of the runner image is older (0.9.0).
+      SHELLCHECK_VERSION: v0.11.0
+      SHELLCHECK_SHA256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install ShellCheck
+        run: |
+          tarball="shellcheck-${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/$tarball" \
+            "https://github.com/koalaman/shellcheck/releases/download/${SHELLCHECK_VERSION}/${tarball}"
+          echo "${SHELLCHECK_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum --check
+          tar -xJf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/shellcheck-${SHELLCHECK_VERSION}" >> "$GITHUB_PATH"
+
+      - name: Check syntax
+        run: |
+          for script in dcache_aio.sh .github/ci/*.sh; do
+            bash -n "$script"
+          done
+
+      - name: Run ShellCheck
+        run: |
+          shellcheck --version
+          shellcheck dcache_aio.sh .github/ci/*.sh

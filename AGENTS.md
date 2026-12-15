@@ -85,6 +85,18 @@ bash -n dcache_aio.sh
 shellcheck dcache_aio.sh
 ```
 
+GitHub Actions runs the same checks on every pull request
+(`.github/workflows/checks.yml`), with a fixed ShellCheck version, also on
+`.github/ci/*.sh`. If you upgrade that version, fix or suppress any new
+findings in the same change.
+
+`.github/workflows/install-test.yml` runs `dcache_aio.sh` without questions in
+fresh AlmaLinux 9 and 10 VMs on the GitHub runner, and then runs
+`.github/ci/test-installation.sh`. That is the only place where the script runs
+automatically; the rule above still applies to agents. Not every feature needs
+a test right away: when you add one, ask the developer whether to add a test for
+it to `test-installation.sh`.
+
 ## Workflow
 
 - Agents must **never commit or push to the upstream repository**. Work only

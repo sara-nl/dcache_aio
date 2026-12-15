@@ -1,0 +1,91 @@
+# Install dCache with dcache_aio.sh in fresh AlmaLinux VMs, and test the installation.
+# The VMs run with QEMU/KVM on the GitHub runner; see .github/ci/.
+name: Install test
+
+on:
+  pull_request:
+    paths:
+      - dcache_aio.sh
+      - htmlq
+      - .github/ci/**
+      - .github/workflows/install-test.yml
+  workflow_dispatch:
+    inputs:
+      dcache-version:
+        description: "dCache version: latest, a release series like 12.1, or a version like 12.1.1"
+        default: latest
+  # Every Monday, to notice new dCache releases or changes on dcache.org that break the script
+  schedule:
+    - cron: "0 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: AlmaLinux ${{ matrix.almalinux }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        almalinux: ["9", "10"]
+    env:
+      DCACHE_VERSION: ${{ inputs.dcache-version || 'latest' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the dCache version
+        run: |
+          # It's passed to a shell in the VM, so only allow what dcache_aio.sh accepts
+          if ! [[ "$DCACHE_VERSION" =~ ^(latest|[0-9]+\.[0-9]+(\.[0-9]+)?)$ ]]; then
+            echo "Invalid dCache version: '$DCACHE_VERSION'"
+            exit 1
+          fi
+          echo "VM_DIR=$RUNNER_TEMP/vm" >> "$GITHUB_ENV"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install QEMU
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils cloud-image-utils
+
+      - name: Start AlmaLinux ${{ matrix.almalinux }}
+        run: .github/ci/start-vm.sh "${{ matrix.almalinux }}" "$VM_DIR"
+
+      - name: Copy the repository to the VM
+        run: |
+          git archive HEAD | ssh -F "$VM_DIR/ssh_config" vm 'mkdir -p dcache_aio && tar -x -C dcache_aio'
+
+      - name: Run dcache_aio.sh
+        run: |
+          # A new password for each run. It's only used in the VM, but keep it out of the log anyway.
+          passwd=$(openssl rand -hex 12)
+          echo "::add-mask::$passwd"
+          echo "DCACHE_PASSWD=$passwd" >> "$GITHUB_ENV"
+          ssh -F "$VM_DIR/ssh_config" vm \
+            "cd dcache_aio && sudo ./dcache_aio.sh --datadir=/srv/dcache --hsmbase=/srv/fake-tape \
+             --passwd=$passwd --dcache-version=$DCACHE_VERSION --yes" < /dev/null
+
+      - name: Test the installation
+        run: |
+          ssh -F "$VM_DIR/ssh_config" vm \
+            "cd dcache_aio && .github/ci/test-installation.sh $DCACHE_PASSWD /srv/fake-tape" < /dev/null
+
+      - name: Show logs
+        if: failure()
+        run: |
+          ssh -F "$VM_DIR/ssh_config" vm \
+            'sudo systemctl --failed --no-pager; sudo tail -n 200 /var/log/dcache/*.log' || true
+          echo "--- Console of the VM"
+          tail -n 100 "$VM_DIR/serial.log" || true

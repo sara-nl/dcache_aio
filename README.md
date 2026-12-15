@@ -127,6 +127,20 @@ the client to a pool. In a production environment, you do want these redirects (
 default), because they perform and scale much better. The pools then need host certificates
 that the clients trust.
 
+## Testing
+
+After an installation, you can test it with `.github/ci/test-installation.sh`. Run it on the
+server, as the user who ran `dcache_aio.sh` with `sudo`:
+
+    .github/ci/test-installation.sh <password> [<fake tape directory>]
+
+It uploads and downloads files with WebDAV, Ada and Rclone, checks that dCacheView answers,
+and, with a fake tape directory, checks that a file in `/home/tester/tape` is flushed to it.
+
+For every pull request that changes the script, GitHub Actions installs dCache this way in
+fresh AlmaLinux 9 and 10 VMs, with `--dcache-version=latest --yes`, and runs this test. It
+also runs every Monday, and you can start it by hand with another dCache version.
+
 ## Warning
 
 ❢ DON'T RUN THIS ON A PRODUCTION SERVER!<br>
