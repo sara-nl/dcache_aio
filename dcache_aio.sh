@@ -453,7 +453,7 @@ function install_dcache_package_deb {
 # is the default (for example because another package installed it), make Java 21 the default.
 function use_java_21 {
     local java21 current
-    java21=$(readlink -f /usr/lib/jvm/java-21-openjdk*/bin/java 2> /dev/null | head -n 1)
+    java21=$(find -L /usr/lib/jvm -maxdepth 3 -type f -path '*/bin/java' 2>/dev/null | while read -r candidate; do if "$candidate" -version 2>&1 | grep -qE 'version "21([."]|$)'; then readlink -f "$candidate"; break; fi; done)
     if [ -z "$java21" ] || [ ! -x "$java21" ]; then
         log "Java 21 not found in /usr/lib/jvm. Exit"
         exit 1
@@ -671,7 +671,7 @@ case " $os_id $os_id_like " in
         ;;
     *)
         case "$os_id $os_version" in
-            "debian 13"|"ubuntu 24.04"|"ubuntu 26.04"|"linuxmint 22"|"linuxmint 22."*|"linuxmint 27")
+            "debian 12"|"debian 13"|"ubuntu 24.04"|"ubuntu 26.04"|"linuxmint 22"|"linuxmint 22."*|"linuxmint 27")
                 os_family=deb
                 ;;
         esac
@@ -746,7 +746,11 @@ case "$os_family" in
         # A minimal system may not have these yet: curl, certificates and Python to read
         # dcache.org, openssl for the host certificate.
         base_packages=(curl ca-certificates openssl python3)
-        java_packages=(openjdk-21-jdk-headless)
+        if [ "$deb_codename" = "bookworm" ]; then
+            java_packages=(temurin-21-jdk)
+        else
+            java_packages=(openjdk-21-jdk-headless)
+        fi
         locale_packages=(locales)
         locale_file=/etc/default/locale
         python_packages=(python3 python3-venv)
