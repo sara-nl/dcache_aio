@@ -70,6 +70,17 @@ jobs:
         run: |
           git archive HEAD | ssh -F "$VM_DIR/ssh_config" vm 'mkdir -p dcache_aio && tar -x -C dcache_aio'
 
+      # Temporary: find out why the VMs can't reach dcache.org
+      - name: Check the connection to dcache.org
+        run: |
+          for ip in -4 -6; do
+            echo "Runner, curl $ip:"
+            curl $ip -sS -o /dev/null -w '%{http_code}\n' --connect-timeout 15 https://www.dcache.org/downloads/ || true
+            echo "VM, curl $ip:"
+            ssh -F "$VM_DIR/ssh_config" vm \
+              "curl $ip -sS -o /dev/null -w '%{http_code}\n' --connect-timeout 15 https://www.dcache.org/downloads/" < /dev/null || true
+          done
+
       - name: Run dcache_aio.sh
         run: |
           # A new password for each run. It's only used in the VM, but keep it out of the log anyway.
