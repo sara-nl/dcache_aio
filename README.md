@@ -228,7 +228,7 @@ and, with a fake tape directory, checks that a file in `/home/tester/tape` is fl
 and staged from it when the copy on disk is gone.
 
 For every pull request that changes the script, GitHub Actions installs dCache this way in
-fresh AlmaLinux 9 and 10 and Ubuntu 24.04 and 26.04 VMs, with `--dcache-version=latest --yes`,
+fresh AlmaLinux 9 and 10, Debian 12 and 13, and Ubuntu 24.04 and 26.04 VMs, with `--dcache-version=latest --yes`,
 and runs this test. It also runs every Monday, and you can start it by hand with another
 dCache version. dcache.org doesn't accept connections from some GitHub runners; on such a
 runner the test is skipped with a warning, so check the warnings of a run that passed.
