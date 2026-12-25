@@ -1,7 +1,8 @@
 #!/bin/bash
-# Start a fresh AlmaLinux or Ubuntu VM with QEMU/KVM, for testing dcache_aio.sh in CI.
+# Start a fresh AlmaLinux, Debian or Ubuntu VM with QEMU/KVM, for testing dcache_aio.sh in CI.
 #
-# Usage: start-vm.sh <almalinux|ubuntu> <version: 9 or 10, or 24.04 or 26.04> <work directory>
+# Usage: start-vm.sh <almalinux|debian|ubuntu> <version> <work directory>
+# Versions: AlmaLinux 9 and 10, Debian 12 and 13, Ubuntu 24.04 and 26.04.
 #
 # Downloads the latest official cloud image, checks it against the published
 # checksum, and boots it with cloud-init. When this script returns, the VM is
@@ -19,12 +20,25 @@ case "$os $version" in
         base_url="https://repo.almalinux.org/almalinux/${version}/cloud/x86_64/images"
         image="AlmaLinux-${version}-GenericCloud-latest.x86_64.qcow2"
         checksums=CHECKSUM
+        checksum_command=sha256sum
         vm_user=almalinux
+        ;;
+    "debian 12"|"debian 13")
+        case "$version" in
+            12) codename=bookworm ;;
+            13) codename=trixie ;;
+        esac
+        base_url="https://cloud.debian.org/images/cloud/${codename}/latest"
+        image="debian-${version}-genericcloud-amd64.qcow2"
+        checksums=SHA512SUMS
+        checksum_command=sha512sum
+        vm_user=debian
         ;;
     "ubuntu 24.04"|"ubuntu 26.04")
         base_url="https://cloud-images.ubuntu.com/releases/${version}/release"
         image="ubuntu-${version}-server-cloudimg-amd64.img"
         checksums=SHA256SUMS
+        checksum_command=sha256sum
         vm_user=ubuntu
         ;;
     *) echo "Unsupported OS or version: $os $version" >&2; exit 1 ;;
@@ -36,8 +50,8 @@ cd "$workdir"
 echo "Downloading $image"
 curl --fail --silent --show-error --location --output "$image" "$base_url/$image"
 curl --fail --silent --show-error --location --output "$checksums" "$base_url/$checksums"
-# AlmaLinux writes "<sum>  <file>", Ubuntu "<sum> *<file>"; sha256sum reads both.
-grep -E "^[0-9a-f]{64} [ *]${image//./\\.}\$" "$checksums" | sha256sum --check
+# AlmaLinux and Debian write "<sum>  <file>", Ubuntu "<sum> *<file>"; the command reads both.
+grep -E "^[0-9a-f]+ [ *]${image//./\\.}\$" "$checksums" | "$checksum_command" --check
 
 # A disk on top of the image, with room for dCache, its pools and the packages
 qemu-img create -q -f qcow2 -F qcow2 -b "$image" disk.qcow2 30G

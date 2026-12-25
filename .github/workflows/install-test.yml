@@ -1,4 +1,4 @@
-# Install dCache with dcache_aio.sh in fresh AlmaLinux and Ubuntu VMs, and test the installation.
+# Install dCache with dcache_aio.sh in fresh AlmaLinux, Debian and Ubuntu VMs, and test the installation.
 # The VMs run with QEMU/KVM on the GitHub runner; see .github/ci/.
 name: Install test
 
@@ -35,6 +35,8 @@ jobs:
         include:
           - { name: AlmaLinux 9, os: almalinux, version: "9" }
           - { name: AlmaLinux 10, os: almalinux, version: "10" }
+          - { name: Debian 12, os: debian, version: "12" }
+          - { name: Debian 13, os: debian, version: "13" }
           - { name: Ubuntu 24.04, os: ubuntu, version: "24.04" }
           - { name: Ubuntu 26.04, os: ubuntu, version: "26.04" }
     env:

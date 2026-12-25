@@ -112,7 +112,7 @@ GitHub Actions runs the same checks on every pull request
 findings in the same change.
 
 `.github/workflows/install-test.yml` runs `dcache_aio.sh` without questions in
-fresh AlmaLinux 9 and 10 and Ubuntu 24.04 and 26.04 VMs on the GitHub runner,
+fresh AlmaLinux 9 and 10, Debian 12 and 13, and Ubuntu 24.04 and 26.04 VMs on the GitHub runner,
 and then runs `.github/ci/test-installation.sh`. The job also fails if the integration
 tests of Ada, which `dcache_aio.sh` runs itself, didn't pass. If dcache.org isn't reachable
 from the runner, the job is skipped with a warning. That is the only place where
